@@ -37,6 +37,13 @@ export function createAI(env = process.env, { fetchImpl = globalThis.fetch, time
   const providers = providersFromEnv(env);
   const enabled = providers.length > 0;
   let inflight = 0;
+  const lastLog = new Map();
+  const logFail = (name, msg) => { // throttled: one line per provider/message per minute, never includes keys
+    const k = `${name}:${msg}`;
+    if (Date.now() - (lastLog.get(k) || 0) < 60_000) return;
+    lastLog.set(k, Date.now());
+    console.warn(`[ai] ${name} call failed: ${msg}`);
+  };
 
   async function complete({ system, user, tier = 'fast', maxTokens = 120, temperature = 0.7, timeout = timeoutMs }) {
     let lastErr = new Error('no LLM provider configured');
@@ -54,12 +61,15 @@ export function createAI(env = process.env, { fetchImpl = globalThis.fetch, time
             messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
             max_tokens: maxTokens,
             temperature,
+            ...(p.name === 'gemini' ? { reasoning_effort: 'none' } : {}), // thinking tokens would eat the small budget
           }),
         });
         if (!res.ok) {
           p.failures++;
           if (res.status === 429 || p.failures >= 4) p.until = Date.now() + (res.status === 429 ? 30_000 : 60_000);
-          throw new Error(`${p.name} HTTP ${res.status}`);
+          let detail = '';
+          try { detail = (await res.text()).replace(/\s+/g, ' ').slice(0, 200); } catch { /* ignore */ }
+          throw new Error(`${p.name} HTTP ${res.status} ${detail}`);
         }
         const data = await res.json();
         const text = data?.choices?.[0]?.message?.content?.trim();
@@ -69,6 +79,7 @@ export function createAI(env = process.env, { fetchImpl = globalThis.fetch, time
       } catch (e) {
         lastErr = e;
         if (e.name === 'AbortError') p.failures++;
+        logFail(p.name, e.name === 'AbortError' ? 'timeout' : String(e.message).slice(0, 240));
       } finally {
         clearTimeout(timer);
       }
@@ -96,7 +107,7 @@ export function createAI(env = process.env, { fetchImpl = globalThis.fetch, time
           over: ball.label, bowler: ball.bowler, batter: ball.batter, runsOffBat: ball.runs,
           extras: ball.extras, extraType: ball.extraType, wicket: ball.wicket, wicketKind: ball.wicketKind,
         };
-        let text = await complete({ system: COMMENTARY_SYSTEM, user: JSON.stringify(input), tier: 'fast', maxTokens: 60 });
+        let text = await complete({ system: COMMENTARY_SYSTEM, user: JSON.stringify(input), tier: 'fast', maxTokens: 100 });
         text = text.split('\n')[0].replace(/^["'\s]+|["'\s]+$/g, '');
         // Guardrail: any number in the line must come from this ball's own data.
         if (!text || text.length > 220 || !numbersGrounded(text, input)) return fallback;
