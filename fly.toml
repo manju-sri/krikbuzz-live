@@ -1,0 +1,29 @@
+# Optional: `fly launch --no-deploy`, `fly volumes create data --size 1`, `fly secrets set GROQ_API_KEY=... JWT_SECRET=... ADMIN_PASSWORD=...`, `fly deploy`
+app = "krikbuzz-live"
+primary_region = "bom"
+
+[build]
+
+[env]
+  PORT = "3000"
+  DB_PATH = "/data/krikbuzz.db"
+
+[mounts]
+  source = "data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "off"   # the demo match must keep looping
+  auto_start_machines = true
+  min_machines_running = 1
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 5000
+    hard_limit = 10000
+
+[[http_service.checks]]
+  path = "/api/health"
+  interval = "15s"
+  timeout = "3s"

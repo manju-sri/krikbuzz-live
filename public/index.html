@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1d16">
+  <meta name="description" content="Krikbuzz Live - real-time cricket match centre with AI commentary, predictions, fan chat and Ask the match.">
+  <title>Krikbuzz Live</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2322c55e'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%230b1d16'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to match</a>
+  <div id="sr-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><h1>Krikbuzz <span>Live</span></h1></div>
+    <div class="top-right">
+      <span id="conn" class="chip chip-off" role="status">Connecting…</span>
+      <button id="auth-btn" class="btn btn-ghost" type="button">Log in</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="match-pick">
+      <label for="match-select" class="sr-only">Choose match</label>
+      <select id="match-select"></select>
+    </div>
+
+    <div id="admin-bar" class="card admin-bar" hidden></div>
+
+    <section id="board" class="card board" aria-label="Scoreboard">
+      <div class="skeleton">Loading match…</div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Match centre sections">
+      <button role="tab" id="tab-feed" aria-controls="panel-feed" aria-selected="true" data-tab="feed">Feed</button>
+      <button role="tab" id="tab-predict" aria-controls="panel-predict" aria-selected="false" tabindex="-1" data-tab="predict">Predict</button>
+      <button role="tab" id="tab-board" aria-controls="panel-board" aria-selected="false" tabindex="-1" data-tab="leaderboard">Leaders</button>
+      <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" tabindex="-1" data-tab="chat">Chat</button>
+      <button role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="false" tabindex="-1" data-tab="ask">Ask</button>
+    </nav>
+
+    <section id="panel-feed" role="tabpanel" aria-labelledby="tab-feed" class="panel"></section>
+    <section id="panel-predict" role="tabpanel" aria-labelledby="tab-predict" class="panel" hidden></section>
+    <section id="panel-board" role="tabpanel" aria-labelledby="tab-board" class="panel" hidden></section>
+    <section id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" class="panel" hidden></section>
+    <section id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" class="panel" hidden></section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="auth-dialog" aria-labelledby="auth-title">
+    <form id="auth-form" method="dialog" novalidate>
+      <h2 id="auth-title">Log in</h2>
+      <div id="name-row" hidden>
+        <label for="auth-name">Display name</label>
+        <input id="auth-name" autocomplete="nickname" maxlength="40">
+      </div>
+      <label for="auth-email">Email</label>
+      <input id="auth-email" type="email" autocomplete="email" required>
+      <label for="auth-password">Password</label>
+      <input id="auth-password" type="password" autocomplete="current-password" minlength="6" required>
+      <p id="auth-error" class="error" role="alert"></p>
+      <div class="row">
+        <button class="btn" id="auth-submit" type="submit">Log in</button>
+        <button class="btn btn-ghost" id="auth-switch" type="button">Create account</button>
+        <button class="btn btn-ghost" id="auth-cancel" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
