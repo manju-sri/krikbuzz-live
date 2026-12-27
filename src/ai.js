@@ -9,7 +9,7 @@ import { answerDeterministic, buildFacts, numbersGrounded, REFUSAL, templateHigh
 function providersFromEnv(env) {
   const list = [];
   if (env.GROQ_API_KEY) list.push({ name: 'groq', base: 'https://api.groq.com/openai/v1', key: env.GROQ_API_KEY, fast: env.GROQ_MODEL_FAST || 'llama-3.1-8b-instant', smart: env.GROQ_MODEL || 'llama-3.3-70b-versatile' });
-  if (env.GEMINI_API_KEY) list.push({ name: 'gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', key: env.GEMINI_API_KEY, fast: env.GEMINI_MODEL_FAST || 'gemini-2.5-flash-lite', smart: env.GEMINI_MODEL || 'gemini-2.5-flash' });
+  if (env.GEMINI_API_KEY) list.push({ name: 'gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', key: env.GEMINI_API_KEY, fast: env.GEMINI_MODEL_FAST || 'gemini-3.5-flash-lite', smart: env.GEMINI_MODEL || 'gemini-3.5-flash-lite' });
   if (env.OPENROUTER_API_KEY) list.push({ name: 'openrouter', base: 'https://openrouter.ai/api/v1', key: env.OPENROUTER_API_KEY, fast: env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free', smart: env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free' });
   if (env.LLM_BASE_URL && env.LLM_API_KEY) list.push({ name: 'custom', base: env.LLM_BASE_URL.replace(/\/$/, ''), key: env.LLM_API_KEY, fast: env.LLM_MODEL || 'default', smart: env.LLM_MODEL || 'default' });
   return list.map((p) => ({ ...p, failures: 0, until: 0 }));
@@ -37,6 +37,18 @@ export function createAI(env = process.env, { fetchImpl = globalThis.fetch, time
   const providers = providersFromEnv(env);
   const enabled = providers.length > 0;
   let inflight = 0;
+  // Token bucket for commentary calls so a free-tier quota is spent on the most interesting balls first.
+  const rpm = Math.max(1, Number(env.AI_COMMENTARY_RPM) || 12);
+  let tokens = rpm, refilled = Date.now();
+  const takeToken = (notable) => {
+    const now = Date.now();
+    tokens = Math.min(rpm, tokens + ((now - refilled) / 60_000) * rpm);
+    refilled = now;
+    const reserve = notable ? 1 : Math.ceil(rpm / 2); // routine balls only use the bucket's upper half
+    if (tokens < reserve) return false;
+    tokens -= 1;
+    return true;
+  };
   const lastLog = new Map();
   const logFail = (name, msg) => { // throttled: one line per provider/message per minute, never includes keys
     const k = `${name}:${msg}`;
@@ -101,13 +113,15 @@ export function createAI(env = process.env, { fetchImpl = globalThis.fetch, time
     async commentary(ball) {
       const fallback = { text: templateCommentary(ball), source: 'template' };
       if (!enabled || inflight >= 4) return fallback; // shed load rather than queue
+      const notable = ball.wicket || ball.runs >= 4 || !!ball.extraType;
+      if (!takeToken(notable)) return fallback; // over the per-minute budget: grounded template instead
       inflight++;
       try {
         const input = {
           over: ball.label, bowler: ball.bowler, batter: ball.batter, runsOffBat: ball.runs,
           extras: ball.extras, extraType: ball.extraType, wicket: ball.wicket, wicketKind: ball.wicketKind,
         };
-        let text = await complete({ system: COMMENTARY_SYSTEM, user: JSON.stringify(input), tier: 'fast', maxTokens: 100 });
+        let text = await complete({ system: COMMENTARY_SYSTEM, user: JSON.stringify(input), tier: 'fast', maxTokens: 100, timeout: 6000 });
         text = text.split('\n')[0].replace(/^["'\s]+|["'\s]+$/g, '');
         // Guardrail: any number in the line must come from this ball's own data.
         if (!text || text.length > 220 || !numbersGrounded(text, input)) return fallback;
