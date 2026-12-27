@@ -1,5 +1,7 @@
 # Krikbuzz Live
 
+Live URL - https://krikbuzz-live-production-7a9dff40.up.railway.app
+
 A real-time cricket match centre: live scoreboard, ball-by-ball feed with AI commentary, over predictions + leaderboard,
 fan chat with AI moderation, and "Ask the match" that answers only from stored data.
 
