@@ -113,7 +113,7 @@ public/           mobile-first client (no build step)            test/          
 ## Test logins
 | Role | Email | Password |
 |---|---|---|
-| admin | `admin@krikbuzz.live` | `Admin@12345` (override with `ADMIN_EMAIL` / `ADMIN_PASSWORD`) |
+| admin | `admin@krikbuzz.live` | `Admin@44` (override with `ADMIN_EMAIL` / `ADMIN_PASSWORD`) |
 | fan | sign up in the app, or `POST /api/auth/signup` | any 6+ character password |
 
 ## Feature status
